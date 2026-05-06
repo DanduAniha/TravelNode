@@ -3,7 +3,11 @@ import User from '../models/User.js'
 
 const verifyToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
-  const token = req.cookies.accessToken || (authHeader?.startsWith('Bearer ') ? authHeader.split(' ')[1] : authHeader);
+ const token =
+  req.cookies.accessToken ||
+  (authHeader && authHeader.startsWith('Bearer ')
+    ? authHeader.split(' ')[1]
+    : authHeader);
 
   if (!token) {
     console.warn("Auth Failed: No token provided");

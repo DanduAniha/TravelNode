@@ -11,10 +11,18 @@ const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString()
 const registerUser = async (req, res) => {
   try {
     const { username, email, password, photo, role } = req.body;
+
+    // Basic input validation
+    if (!username || !email || !password) {
+      return res.status(400).json({ message: 'username, email and password are required' });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
     // Check if the email is already registered
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
-      return res.status(400).json({ message: "Email is already registered" });
+      return res.status(400).json({ message: 'Email is already registered' });
     }
 
     // Hash the password
@@ -24,25 +32,37 @@ const registerUser = async (req, res) => {
     // Create a new user
     const newUser = new User({
       username,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
       photo,
-      role: role || "user",
+      role: role || 'user',
     });
     await newUser.save();
 
     // If user registers as mediator, create a mediator profile
-    if (role === "mediator") {
+    if (role === 'mediator') {
       const mediatorProfile = new Mediator({
-        userId: newUser._id.toString(),
+        userId: newUser._id,
       });
       await mediatorProfile.save();
     }
 
-    res.status(201).json({ message: "User registered successfully" });
+    res.status(201).json({ message: 'User registered successfully', userId: newUser._id });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Internal Server Error" });
+    console.error('registerUser error:', error);
+
+    // Duplicate key (unique) error
+    if (error.code === 11000) {
+      const field = Object.keys(error.keyValue || {})[0] || 'field';
+      return res.status(409).json({ message: `${field} already exists` });
+    }
+
+    // Mongoose validation error
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({ message: error.message });
+    }
+
+    res.status(500).json({ message: 'Internal Server Error' });
   }
 };
 
